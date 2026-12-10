@@ -190,10 +190,26 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/cfc738c32a87530c0a30e29bc37d8eade8a225c8/ZS_master%20stereo%205.1%20toggle.lua</source>
       </version>
     </reapack>
+    <reapack name="ZS_copy track content (items, lanes, comp areas).lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-10T08:11:00Z">
+        <changelog><![CDATA[First version: copy the selected track's items, fixed lanes, lane names and comp areas (pair with the paste action). Untested]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/fa899257b5e61af46337d69bb332e0911d1c96e6/ZS_copy%20track%20content%20%28items%2C%20lanes%2C%20comp%20areas%29.lua</source>
+      </version>
+    </reapack>
+    <reapack name="ZS_paste track content (items, lanes, comp areas).lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-10T08:11:00Z">
+        <changelog><![CDATA[First version: paste the copied items, fixed lanes, lane names and comp areas onto the selected empty tracks, with new item IDs. Untested]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/fa899257b5e61af46337d69bb332e0911d1c96e6/ZS_paste%20track%20content%20%28items%2C%20lanes%2C%20comp%20areas%29.lua</source>
+      </version>
+    </reapack>
     <reapack name="ZS_move track content to other track (items, lanes, comp areas).lua" type="script">
       <version name="1.0" author="Zibrat Studio" time="2026-12-10T08:05:30Z">
         <changelog><![CDATA[First version: move items, fixed lanes, lane names and comp areas from one track to another (pairs by name for several tracks). Untested]]></changelog>
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/e046298f515c043e0cc2d9df32ece91af0e5ec01/ZS_move%20track%20content%20to%20other%20track%20%28items%2C%20lanes%2C%20comp%20areas%29.lua</source>
+      </version>
+      <version name="1.1" author="Zibrat Studio" time="2026-12-10T08:11:00Z">
+        <changelog><![CDATA[Source items are removed before the destination is rebuilt (duplicate IDs made 1.0 fail with "item count differs"); on failure both tracks are restored and debug files are written to the REAPER resource folder]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/fa899257b5e61af46337d69bb332e0911d1c96e6/ZS_move%20track%20content%20to%20other%20track%20%28items%2C%20lanes%2C%20comp%20areas%29.lua</source>
       </version>
     </reapack>
     <reapack name="ZS_renumber track groups.lua" type="script">
