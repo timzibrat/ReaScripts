@@ -1,7 +1,10 @@
 -- @description Move everything on a track (items, fixed lanes, comp areas, lane names) to another track
 -- @author Zibrat Studio
--- @version 1.0
+-- @version 1.1
 -- @changelog
+--   v1.1 + source items are removed before the destination is rebuilt (duplicate GUIDs made the
+--          move fail with "item count differs"); on failure both tracks are restored and the
+--          track chunks are written to ZS_move_debug_*.txt in the REAPER resource folder
 --   v1.0 + first version
 -- @about
 --   Dragging items to another track loses the comp areas and lane settings, because those
@@ -23,6 +26,7 @@ local r = reaper
 -- SETTINGS ----------------------------------------------------------------
 local DELETE_SOURCE_ITEMS = true   -- remove the items from the source track after a successful move
 local ASK_FIRST = true             -- list the pairs and ask before changing anything
+local DEBUG_DUMP = true            -- if a move fails, write the track chunks to the REAPER resource folder
 -- --------------------------------------------------------------------------
 
 local TITLE = "Move track content"
@@ -108,20 +112,34 @@ local function move_content(src, dst)
   out[#out + 1] = last
 
   local nsrc = r.CountTrackMediaItems(src)
-  if not r.SetTrackStateChunk(dst, table.concat(out, "\n") .. "\n", false) then
-    r.SetTrackStateChunk(dst, dst_chunk, false)
-    return false, "REAPER rejected the new track chunk (nothing changed)"
-  end
-  if r.CountTrackMediaItems(dst) ~= nsrc then
-    r.SetTrackStateChunk(dst, dst_chunk, false)
-    return false, "item count differs after the move (restored the destination)"
-  end
+  local new_chunk = table.concat(out, "\n") .. "\n"
 
+  -- Remove the source items first: the items keep their GUIDs in the new chunk, and REAPER
+  -- would not accept two items with the same GUID at once.
   if DELETE_SOURCE_ITEMS then
-    for k = r.CountTrackMediaItems(src) - 1, 0, -1 do
+    for k = nsrc - 1, 0, -1 do
       r.DeleteTrackMediaItem(src, r.GetTrackMediaItem(src, k))
     end
-    -- the source keeps its lane settings but is empty: reset it to a plain track layout
+  end
+
+  local set_ok = r.SetTrackStateChunk(dst, new_chunk, false)
+  local ndst = r.CountTrackMediaItems(dst)
+  if not set_ok or ndst ~= nsrc then
+    -- put both tracks back as they were
+    r.SetTrackStateChunk(dst, dst_chunk, false)
+    if DELETE_SOURCE_ITEMS then r.SetTrackStateChunk(src, src_chunk, false) end
+    if DEBUG_DUMP then
+      local base = r.GetResourcePath() .. "/ZS_move_debug_"
+      local function dump(name, text)
+        local f = io.open(base .. name .. ".txt", "wb")
+        if f then f:write(text) f:close() end
+      end
+      dump("src_chunk", src_chunk)
+      dump("dst_chunk", dst_chunk)
+      dump("built_chunk", new_chunk)
+    end
+    return false, string.format("source had %d items, destination had %d after the move (set ok: %s). Both tracks were restored.%s",
+      nsrc, ndst, tostring(set_ok), DEBUG_DUMP and " Debug files: ZS_move_debug_*.txt in the REAPER resource folder." or "")
   end
   return true, nsrc
 end
