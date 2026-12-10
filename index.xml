@@ -190,6 +190,12 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/cfc738c32a87530c0a30e29bc37d8eade8a225c8/ZS_master%20stereo%205.1%20toggle.lua</source>
       </version>
     </reapack>
+    <reapack name="ZS_renumber track groups.lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-10T07:49:00Z">
+        <changelog><![CDATA[First version: renumber track groups by an old = new table (membership of every track and the group names), because the Grouping Matrix can't be reordered. Untested]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/fca153764abb62f84e19b92982326d45e58ec8ed/ZS_renumber%20track%20groups.lua</source>
+      </version>
+    </reapack>
     <reapack name="ZS_split reverb send for selected tracks.lua" type="script">
       <version name="1.0" author="Zibrat Studio" time="2026-11-10T10:01:13Z">
         <changelog><![CDATA[First version: copy the reverb/send tracks the selected tracks use right above them, move their sends (with automation) onto the copy, ready for Move tracks to subproject]]></changelog>
