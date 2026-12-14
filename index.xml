@@ -218,6 +218,18 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/fca153764abb62f84e19b92982326d45e58ec8ed/ZS_renumber%20track%20groups.lua</source>
       </version>
     </reapack>
+    <reapack name="ZS_copy track properties (FX chain, routing, grouping).lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-14T12:00:00Z">
+        <changelog><![CDATA[First version: copy FX chain, routing and grouping of the selected track; replaces the SWS copy actions, no stale clipboard]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/7623f5d6e55d9294a185a529116c0393b747a580/ZS_copy%20track%20properties%20%28FX%20chain%2C%20routing%2C%20grouping%29.lua</source>
+      </version>
+    </reapack>
+    <reapack name="ZS_paste track properties (FX chain, routing, grouping).lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-14T12:00:00Z">
+        <changelog><![CDATA[First version: paste onto selected tracks, routing replaced, grouping replaced, FX chain added]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/7623f5d6e55d9294a185a529116c0393b747a580/ZS_paste%20track%20properties%20%28FX%20chain%2C%20routing%2C%20grouping%29.lua</source>
+      </version>
+    </reapack>
     <reapack name="ZS_split reverb send for selected tracks.lua" type="script">
       <version name="1.0" author="Zibrat Studio" time="2026-11-10T10:01:13Z">
         <changelog><![CDATA[First version: copy the reverb/send tracks the selected tracks use right above them, move their sends (with automation) onto the copy, ready for Move tracks to subproject]]></changelog>
