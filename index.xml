@@ -223,11 +223,25 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <changelog><![CDATA[First version: copy FX chain, routing and grouping of the selected track; replaces the SWS copy actions, no stale clipboard]]></changelog>
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/7623f5d6e55d9294a185a529116c0393b747a580/ZS_copy%20track%20properties%20%28FX%20chain%2C%20routing%2C%20grouping%29.lua</source>
       </version>
+      <version name="1.1" author="Zibrat Studio" time="2026-12-14T14:00:00Z">
+        <changelog><![CDATA[Adds SKIP_INSTRUMENTS setting (used by the no-instrument variant)]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/b74144faeab1310f7c428638115f7519cf5f3483/ZS_copy%20track%20properties%20%28FX%20chain%2C%20routing%2C%20grouping%29.lua</source>
+      </version>
     </reapack>
     <reapack name="ZS_paste track properties (FX chain, routing, grouping).lua" type="script">
       <version name="1.0" author="Zibrat Studio" time="2026-12-14T12:00:00Z">
         <changelog><![CDATA[First version: paste onto selected tracks, routing replaced, grouping replaced, FX chain added]]></changelog>
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/7623f5d6e55d9294a185a529116c0393b747a580/ZS_paste%20track%20properties%20%28FX%20chain%2C%20routing%2C%20grouping%29.lua</source>
+      </version>
+      <version name="1.1" author="Zibrat Studio" time="2026-12-14T14:00:00Z">
+        <changelog><![CDATA[Honours the no-instrument copy: instruments are not added to the FX chain]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/b74144faeab1310f7c428638115f7519cf5f3483/ZS_paste%20track%20properties%20%28FX%20chain%2C%20routing%2C%20grouping%29.lua</source>
+      </version>
+    </reapack>
+    <reapack name="ZS_copy track properties (no instrument).lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-14T14:00:00Z">
+        <changelog><![CDATA[First version: copy FX chain without the instrument, routing and grouping; paste with ZS_paste track properties 1.1]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/b74144faeab1310f7c428638115f7519cf5f3483/ZS_copy%20track%20properties%20%28no%20instrument%29.lua</source>
       </version>
     </reapack>
     <reapack name="ZS_split reverb send for selected tracks.lua" type="script">
