@@ -1,7 +1,8 @@
 -- @description Paste properties onto the selected tracks: FX chain (added), routing (replaced), grouping (replaced)
 -- @author Zibrat Studio
--- @version 1.0
+-- @version 1.1
 -- @changelog
+--   v1.1 + honours the copy script's SKIP_INSTRUMENTS (the "no instrument" copy variant): instruments are not added
 --   v1.0 + first version
 -- @about
 --   Pair of actions with "ZS_copy track properties (FX chain, routing, grouping)".
@@ -32,6 +33,15 @@ local SEND_KEYS = {
 
 local function msg(t) r.ShowMessageBox(t, TITLE, 0) end
 
+-- instrument = VSTi, VST3i, CLAPi, AUi, DXi: REAPER's FX type / name prefix ends in a lowercase "i"
+local function is_instrument(tr, fx)
+  local ok, t = r.TrackFX_GetNamedConfigParm(tr, fx, "fx_type")
+  if ok and t and #t >= 3 and t:sub(-1) == "i" then return true end
+  local _, nm = r.TrackFX_GetFXName(tr, fx, "")
+  local prefix = nm and nm:match("^(%w+):")
+  return prefix ~= nil and #prefix >= 3 and prefix:sub(-1) == "i"
+end
+
 -- ---- read the copy ---------------------------------------------------------
 local f = io.open(FILE, "rb")
 if not f then msg("Nothing copied yet. Run \"ZS_copy track properties\" first.") return end
@@ -39,7 +49,7 @@ local content = f:read("*a")
 f:close()
 
 local src_guid, src_name = nil, ""
-local what = { fx = false, routing = false, grouping = false, mainsend = false }
+local what = { fx = false, routing = false, grouping = false, mainsend = false, skip_instruments = false }
 local routes, groups, mainsend = {}, {}, nil
 
 local first = true
@@ -54,6 +64,7 @@ for line in content:gmatch("([^\r\n]+)") do
       src_guid, src_name = p[2], p[3] or ""
     elseif p[1] == "WHAT" then
       what.fx, what.routing, what.grouping, what.mainsend = p[2] == "1", p[3] == "1", p[4] == "1", p[5] == "1"
+      what.skip_instruments = p[6] == "1"
     elseif p[1] == "ROUTE" then
       local vals = {}
       for k, v in (p[4] or ""):gmatch("([%w_]+)=([^;]+)") do vals[k] = tonumber(v) end
@@ -114,7 +125,7 @@ if #dests == 0 then msg("Select the track(s) to paste onto (not the one you copi
 r.Undo_BeginBlock()
 r.PreventUIRefresh(1)
 
-local n_fx, n_routes, n_skipped = 0, 0, 0
+local n_fx, n_routes, n_skipped, n_instr = 0, 0, 0, 0
 
 for _, dst in ipairs(dests) do
   -- FX chain: add (or replace)
@@ -123,8 +134,12 @@ for _, dst in ipairs(dests) do
       for i = r.TrackFX_GetCount(dst) - 1, 0, -1 do r.TrackFX_Delete(dst, i) end
     end
     for i = 0, r.TrackFX_GetCount(src) - 1 do
-      r.TrackFX_CopyToTrack(src, i, dst, r.TrackFX_GetCount(dst), false)
-      n_fx = n_fx + 1
+      if what.skip_instruments and is_instrument(src, i) then
+        n_instr = n_instr + 1
+      else
+        r.TrackFX_CopyToTrack(src, i, dst, r.TrackFX_GetCount(dst), false)
+        n_fx = n_fx + 1
+      end
     end
   end
 
@@ -182,6 +197,7 @@ r.UpdateArrange()
 r.Undo_EndBlock("Paste track properties", -1)
 
 local text = string.format("Pasted onto %d track(s): %d FX added, %d routes", #dests, n_fx, n_routes)
+if what.skip_instruments then text = text .. " (instruments left out)" end
 if n_skipped > 0 then text = text .. string.format(", %d skipped (track not in this project)", n_skipped) end
 local x, y = r.GetMousePosition()
 r.TrackCtl_SetToolTip(text, x + 10, y + 10, true)

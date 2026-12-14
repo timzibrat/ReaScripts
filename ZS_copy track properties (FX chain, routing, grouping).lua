@@ -1,7 +1,8 @@
 -- @description Copy properties of the selected track: FX chain, routing (sends, receives, hardware outs), grouping
 -- @author Zibrat Studio
--- @version 1.0
+-- @version 1.1
 -- @changelog
+--   v1.1 + SKIP_INSTRUMENTS setting (used by the "no instrument" variant of this script)
 --   v1.0 + first version
 -- @about
 --   Pair of actions with "ZS_paste track properties (FX chain, routing, grouping)".
@@ -23,6 +24,7 @@ local COPY_FX       = true    -- FX chain
 local COPY_ROUTING  = true    -- sends, receives, hardware outputs
 local COPY_GROUPING = true    -- track group membership (all 64 groups, all parameters)
 local COPY_MAIN_SEND = false  -- also the "master / parent send" tick (off: like the SWS actions)
+local SKIP_INSTRUMENTS = false -- true: the paste leaves out instruments (VSTi, VST3i, CLAPi, AUi) from the FX chain
 -- --------------------------------------------------------------------------
 
 local TITLE = "Copy track properties"
@@ -52,7 +54,7 @@ local guid = r.GetTrackGUID(tr)
 local out = { "ZS_TRACK_PROPS_V1" }
 out[#out + 1] = table.concat({ "SRC", guid, name }, "\t")
 out[#out + 1] = table.concat({ "WHAT", COPY_FX and "1" or "0", COPY_ROUTING and "1" or "0",
-  COPY_GROUPING and "1" or "0", COPY_MAIN_SEND and "1" or "0" }, "\t")
+  COPY_GROUPING and "1" or "0", COPY_MAIN_SEND and "1" or "0", SKIP_INSTRUMENTS and "1" or "0" }, "\t")
 
 local nfx, nroute, ngroups = 0, 0, 0
 
