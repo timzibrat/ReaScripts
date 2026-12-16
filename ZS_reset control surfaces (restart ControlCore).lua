@@ -1,32 +1,36 @@
--- @description Reset control surfaces: restart ControlCore (Nektar Panorama CS12), then reset and refresh all REAPER control surfaces
+-- @description Reset control surfaces: restart ControlCore (Nektar Panorama CS12), then run "Reset all MIDI control surface devices"
 -- @author Zibrat Studio
--- @version 1.0
+-- @version 1.1
 -- @changelog
+--   v1.1 * FIX: REAPER froze when the script started ControlCore. ExecProcess waits for the output pipe to close, and the
+--          new ControlCore inherited that pipe, so REAPER waited until ControlCore exited. Now started with "no wait".
+--        * The reset now runs AFTER REAPER has registered with the new ControlCore (it does that by itself, but the
+--          controls stay dead until the reset). Tim confirmed 16 Dec that the reset action alone is what brings them back.
+--        * "Control surface: refresh all surfaces" is off by default (REFRESH_SURFACES).
 --   v1.0 + first version
 -- @about
 --   One key instead of: stop ControlCore, start ControlCore, then reset the control surface in REAPER.
 --   What it does, in order:
 --     1. Kills ControlCore.exe and starts it again (the CS12 goes dark for a few seconds).
---     2. Waits until ControlCore's log says the server is up.
---     3. Runs "Reset all MIDI control surface devices", then "Control surface: refresh all surfaces".
---        (Which of the two does the trick was not known on 16 Dec 2026, so both run. The actions are
---        found by name, not by number.)
---     4. Waits for ControlCore's log to say REAPER's client registered, and shows a tooltip with the result.
---   Set RESTART_CONTROLCORE = false to only run step 3 (e.g. for the FaderPort, which is not behind ControlCore).
+--     2. Waits until ControlCore's log says the server is up, then until REAPER has registered with it.
+--     3. Runs the action "Reset all MIDI control surface devices" (found by name, not by number).
+--     4. Shows a tooltip with the result.
+--   Set RESTART_CONTROLCORE = false to only run the reset (e.g. for the FaderPort, which is not behind ControlCore).
 --   Changes nothing in the project, so no undo point. The script never blocks REAPER while it waits.
 
 local r = reaper
 
 -- ---- SETTINGS --------------------------------------------------------------
-local RESTART_CONTROLCORE = true   -- false = skip steps 1, 2 and 4
+local RESTART_CONTROLCORE = true   -- false = only the reset action
 local RESET_MIDI_SURFACES = true   -- "Reset all MIDI control surface devices"
-local REFRESH_SURFACES    = true   -- "Control surface: refresh all surfaces"
+local REFRESH_SURFACES    = false  -- "Control surface: refresh all surfaces" (not needed, per Tim 16 Dec)
 local CONTROLCORE_EXE = [[C:\Program Files\Nektar\ControlCore\ControlCore.exe]]
 local CONTROLCORE_LOG = (os.getenv("APPDATA") or "") .. [[\Nektar\ControlCore\ControlCore.log]]
 local WAIT_AFTER_KILL_S  = 1.5     -- pause between killing and starting ControlCore
 local WAIT_CORE_S        = 20      -- max wait for "Server initialized successfully"
-local WAIT_CLIENT_S      = 15      -- max wait for "Registered Reaper client"
-local GAP_BETWEEN_ACTIONS_S = 1.0
+local WAIT_CLIENT_S      = 12      -- max wait for REAPER to register with the new ControlCore
+local SETTLE_S           = 2.0     -- pause after registration, before the reset
+local WAIT_AFTER_RESET_S = 8       -- max wait for the registration that follows the reset
 -- --------------------------------------------------------------------------
 
 local function tip(msg)
@@ -70,8 +74,16 @@ local function log_since(offset)
   return s
 end
 
+local log_offset_global = 0   -- log size when the script started; only newer lines count
+
+local function count_registrations()
+  local n = 0
+  for _ in log_since(log_offset_global):gmatch("Registered Reaper client") do n = n + 1 end
+  return n
+end
+
 local function run_named_action(fragment)
-  local cmd, name = find_action(fragment)
+  local cmd = find_action(fragment)
   if not cmd then
     r.ShowConsoleMsg("ZS reset control surfaces: action not found: " .. fragment .. "\n")
     return false
@@ -85,10 +97,11 @@ if RESTART_CONTROLCORE and not r.file_exists(CONTROLCORE_EXE) then
   return
 end
 
-local log_offset = log_size()
+log_offset_global = log_size()
 local stage = RESTART_CONTROLCORE and "kill" or "reset"
 local t_stage = r.time_precise()
 local summary = ""
+local regs_before_reset = 0
 
 local function go(next_stage)
   stage = next_stage
@@ -105,43 +118,51 @@ local function loop()
 
   elseif stage == "launch" then
     if elapsed >= WAIT_AFTER_KILL_S then
-      r.ExecProcess('cmd.exe /C start "" "' .. CONTROLCORE_EXE .. '"', 5000)
+      -- timeout -1 = do not wait for the process or read its output pipe. With a normal timeout REAPER
+      -- waits for the pipe to close, and the ControlCore started here would hold it open: REAPER froze (v1.0).
+      r.ExecProcess('"' .. CONTROLCORE_EXE .. '"', -1)
       go("core")
     end
 
   elseif stage == "core" then
-    local text = log_since(log_offset)
+    local text = log_since(log_offset_global)
     if text:find("Server initialized successfully", 1, true) then
-      go("reset")
+      go("client")
     elseif elapsed >= WAIT_CORE_S then
       summary = "ControlCore did not report ready; reset anyway. "
       go("reset")
     end
 
-  elseif stage == "reset" then
-    tip("Resetting control surfaces ...")
-    if RESET_MIDI_SURFACES then run_named_action("reset all midi control surface devices") end
-    go("refresh")
-
-  elseif stage == "refresh" then
-    if elapsed >= GAP_BETWEEN_ACTIONS_S then
-      if REFRESH_SURFACES then run_named_action("refresh all surfaces") end
-      if RESTART_CONTROLCORE then
-        go("client")
-      else
-        summary = summary .. "Control surfaces reset."
-        tip(summary)
-        go("done")
-      end
+  elseif stage == "client" then
+    local text = log_since(log_offset_global)
+    if text:find("Registered Reaper client", 1, true) then
+      go("settle")
+    elseif elapsed >= WAIT_CLIENT_S then
+      summary = "REAPER did not register by itself; reset anyway. "
+      go("reset")
     end
 
-  elseif stage == "client" then
-    local text = log_since(log_offset)
-    if text:find("Registered Reaper client", 1, true) then
-      tip(summary .. "CS12 reconnected.")
+  elseif stage == "settle" then
+    if elapsed >= SETTLE_S then go("reset") end
+
+  elseif stage == "reset" then
+    tip("Resetting control surfaces ...")
+    regs_before_reset = count_registrations()
+    if RESET_MIDI_SURFACES then run_named_action("reset all midi control surface devices") end
+    if REFRESH_SURFACES then run_named_action("refresh all surfaces") end
+    if RESTART_CONTROLCORE then
+      go("verify")
+    else
+      tip("Control surfaces reset.")
       go("done")
-    elseif elapsed >= WAIT_CLIENT_S then
-      tip(summary .. "CS12 did NOT reconnect. Run the script again, or check the unit's USB.")
+    end
+
+  elseif stage == "verify" then
+    if count_registrations() > regs_before_reset then
+      tip(summary .. "CS12 reset and reconnected.")
+      go("done")
+    elseif elapsed >= WAIT_AFTER_RESET_S then
+      tip(summary .. "Reset done. If the CS12 is still dead, run the script again.")
       go("done")
     end
 
