@@ -251,6 +251,14 @@ With no item selected, the item under the mouse is used · muted items are skipp
       </version>
     </reapack>
   </category>
+  <category name="Control surfaces">
+    <reapack name="ZS_reset control surfaces (restart ControlCore).lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-16T22:45:00Z">
+        <changelog><![CDATA[First version: restarts ControlCore (Nektar Panorama CS12), then runs "Reset all MIDI control surface devices" and "Control surface: refresh all surfaces"]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/8820d5de80c5e44f72693945ba2ce870afc94da0/ZS_reset%20control%20surfaces%20%28restart%20ControlCore%29.lua</source>
+      </version>
+    </reapack>
+  </category>
   <category name="Extensions (third-party)">
     <reapack name="reaper_smoothwheelscroll-x64.dll" type="extension">
       <version name="1.7.7" author="bobo198504" time="2026-10-20T09:53:14Z">
