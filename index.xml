@@ -257,6 +257,10 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <changelog><![CDATA[First version: restarts ControlCore (Nektar Panorama CS12), then runs "Reset all MIDI control surface devices" and "Control surface: refresh all surfaces"]]></changelog>
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/8820d5de80c5e44f72693945ba2ce870afc94da0/ZS_reset%20control%20surfaces%20%28restart%20ControlCore%29.lua</source>
       </version>
+      <version name="1.1" author="Zibrat Studio" time="2026-12-16T23:15:00Z">
+        <changelog><![CDATA[Fix: REAPER froze when the script started ControlCore (process started with "no wait"). The reset now runs after REAPER registered with the new ControlCore; the "refresh all surfaces" action is off by default]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/ea3bc51521ce91a6e032056444f1d2281ee1ce76/ZS_reset%20control%20surfaces%20%28restart%20ControlCore%29.lua</source>
+      </version>
     </reapack>
   </category>
   <category name="Extensions (third-party)">
