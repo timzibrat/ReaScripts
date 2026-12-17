@@ -250,6 +250,12 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/853bdd8a8891eafdd7cdff47e164735a7244b7f5/ZS_split%20reverb%20send%20for%20selected%20tracks.lua</source>
       </version>
     </reapack>
+    <reapack name="ZS_link FX of VCA leads to followers (live).lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-17T10:15:00Z">
+        <changelog><![CDATA[First version: the FX on the selected VCA lead tracks stay exact copies on their VCA followers while it runs (replaces js_Track FX grouping)]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/05c7ab2602615e558f041ce0ea66266b0ed77c2a/ZS_link%20FX%20of%20VCA%20leads%20to%20followers%20%28live%29.lua</source>
+      </version>
+    </reapack>
   </category>
   <category name="Control surfaces">
     <reapack name="ZS_reset control surfaces (restart ControlCore).lua" type="script">
