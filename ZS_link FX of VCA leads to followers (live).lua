@@ -1,7 +1,8 @@
 -- @description Link FX of VCA leads to followers (live): the FX on the selected VCA lead tracks drive the same FX on their VCA followers, as exact copies
 -- @author Zibrat Studio
--- @version 1.1
+-- @version 1.2
 -- @changelog
+--   v1.2 + The start tooltip lists the linked leads by name, with their follower count (TIP_SECONDS).
 --   v1.1 + The linked VCA leads are remembered in the project: set up once, then just run it with nothing selected.
 --        + Selected VCA leads that aren't linked yet are added; selecting only already-linked leads offers to unlink them.
 --        * The dialog only appears when something will be copied/replaced or leads are added (ALWAYS_CONFIRM).
@@ -39,6 +40,7 @@ local SKIP_NESTED_LEADS  = true   -- a follower that is itself a VCA lead (no au
 local ONLY_FX_NAMED      = {}     -- e.g. {"VCA EQ", "VCA Comp"}; empty = every FX on the lead
 local IDLE_QUIT_MIN      = 0      -- stop after this many minutes without a change; 0 = never
 local ALWAYS_CONFIRM     = false  -- false = dialog only when FX get copied/replaced or leads are added
+local TIP_SECONDS        = 5      -- how long the start tooltip (list of linked leads) stays up
 -- --------------------------------------------------------------------------
 
 local proj = r.EnumProjects(-1)
@@ -63,10 +65,10 @@ local function recentlyCopied(L, f, key, now)
 end
 
 local tipUntil = nil
-local function tip(msg)
+local function tip(msg, seconds)
   local x, y = r.GetMousePosition()
   r.TrackCtl_SetToolTip(msg, x + 15, y + 15, true)
-  tipUntil = r.time_precise() + 2
+  tipUntil = r.time_precise() + (seconds or 2)
 end
 
 local function trackName(tr)
@@ -391,7 +393,9 @@ local function start()
   end
 
   if #selNew > 0 then saveList(list) end
-  tip("VCA FX link running: " .. #leads .. " lead(s)")
+  local nm = {}
+  for _, L in ipairs(leads) do nm[#nm + 1] = "  " .. trackName(L.track) .. "  (" .. #L.followers .. " followers)" end
+  tip("VCA FX link running, " .. #leads .. " lead(s):\n" .. table.concat(nm, "\n"), TIP_SECONDS)
   return true
 end
 
