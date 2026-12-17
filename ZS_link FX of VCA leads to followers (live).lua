@@ -1,15 +1,22 @@
 -- @description Link FX of VCA leads to followers (live): the FX on the selected VCA lead tracks drive the same FX on their VCA followers, as exact copies
 -- @author Zibrat Studio
--- @version 1.0
+-- @version 1.1
 -- @changelog
+--   v1.1 + The linked VCA leads are remembered in the project: set up once, then just run it with nothing selected.
+--        + Selected VCA leads that aren't linked yet are added; selecting only already-linked leads offers to unlink them.
+--        * The dialog only appears when something will be copied/replaced or leads are added (ALWAYS_CONFIRM).
 --   v1.0 + first version (replaces js_Track FX grouping for "EQ a whole section via its VCA")
 -- @about
---   Select one or more VCA lead tracks and run. While it runs (toolbar button lit):
+--   SET UP: select one or more VCA lead tracks and run. They're saved in the project (saved with the .rpp).
+--   NEXT TIME: run it with no VCA lead selected; it starts with the saved leads.
+--   ADD: select the new VCA lead(s) and run.  UNLINK: select only linked leads, run, answer Yes.
+--   (Unlinking leaves the followers' FX where they are, just no longer linked.)
+--   While it runs (toolbar button lit):
 --     - Every FX on a lead is kept as an EXACT copy on that lead's VCA followers (same name = same FX).
 --     - A follower that doesn't have the FX gets a copy (end of its chain, see INSERT_AT_END).
 --     - Turning a knob on the lead moves the followers at once; undo, presets, bypass and added/removed
 --       EQ bands are picked up within a quarter second.
---   Only the selected leads are watched, so the script reads a few dozen parameters, not the whole project.
+--   Only the linked leads are watched, so the script reads a few dozen parameters, not the whole project.
 --   It makes no undo points of its own while you tweak. Only copying an FX onto followers makes one
 --   ("VCA FX link: copy FX to VCA followers").
 --   Matching is by FX name as shown in the chain (renamed FX keep their new name when copied).
@@ -31,7 +38,7 @@ local INSERT_AT_END      = true   -- where those copies go: true = end of the ch
 local SKIP_NESTED_LEADS  = true   -- a follower that is itself a VCA lead (no audio) is left alone
 local ONLY_FX_NAMED      = {}     -- e.g. {"VCA EQ", "VCA Comp"}; empty = every FX on the lead
 local IDLE_QUIT_MIN      = 0      -- stop after this many minutes without a change; 0 = never
-local CONFIRM_AT_START   = true   -- show what will be linked/copied before anything changes
+local ALWAYS_CONFIRM     = false  -- false = dialog only when FX get copied/replaced or leads are added
 -- --------------------------------------------------------------------------
 
 local proj = r.EnumProjects(-1)
@@ -53,6 +60,13 @@ local function recentlyCopied(L, f, key, now)
     L.copied[f][key] = c
   end
   return c.n > 4
+end
+
+local tipUntil = nil
+local function tip(msg)
+  local x, y = r.GetMousePosition()
+  r.TrackCtl_SetToolTip(msg, x + 15, y + 15, true)
+  tipUntil = r.time_precise() + 2
 end
 
 local function trackName(tr)
@@ -244,6 +258,10 @@ local function loop()
       lastScan = now
     end
   end
+  if tipUntil and now > tipUntil then
+    r.TrackCtl_SetToolTip("", 0, 0, false)
+    tipUntil = nil
+  end
   if stuck then
     r.MB("Stopped: the copy of\n" .. stuck .. "\ndidn't stick (it would be copied again and again).\nTell Rea.", "VCA FX link", 0)
     return
@@ -253,48 +271,127 @@ local function loop()
   r.defer(loop)
 end
 
+-- ---- Saved leads (per project, stored in the .rpp) --------------------------
+local EXT_SECTION, EXT_KEY = "ZS_VCAFXLink", "leads"
+
+local function isVcaLead(tr)
+  local lo, hi = vcaBits(tr, "VOLUME_VCA_LEAD")
+  return lo ~= 0 or hi ~= 0
+end
+
+local function loadSaved()
+  local _, s = r.GetProjExtState(proj, EXT_SECTION, EXT_KEY)
+  local wantedGUID, list = {}, {}
+  for guid in (s or ""):gmatch("%S+") do wantedGUID[guid] = true end
+  if next(wantedGUID) then
+    for i = 0, r.CountTracks(proj) - 1 do
+      local tr = r.GetTrack(proj, i)
+      if wantedGUID[r.GetTrackGUID(tr)] and isVcaLead(tr) then list[#list + 1] = tr end
+    end
+  end
+  return list
+end
+
+local function saveList(list)
+  local g = {}
+  for _, tr in ipairs(list) do g[#g + 1] = r.GetTrackGUID(tr) end
+  r.SetProjExtState(proj, EXT_SECTION, EXT_KEY, table.concat(g, " "))
+end
+
+-- What starting would do for one lead: dialog lines + number of copies/replacements.
+local function plan(L)
+  local lines, work = {}, 0
+  local keys, idxByKey, names = fxKeys(L.track, true)
+  lines[#lines + 1] = trackName(L.track) .. "  (" .. #L.followers .. " followers)"
+  if #keys == 0 then lines[#lines + 1] = "    no FX yet: FX you add here get copied to the followers" end
+  local fmaps = {}
+  for _, f in ipairs(L.followers) do
+    local _, fIdx = fxKeys(f, false)
+    fmaps[f] = fIdx
+  end
+  for _, key in ipairs(keys) do
+    local n = r.TrackFX_GetNumParams(L.track, idxByKey[key])
+    local linked, missing, replaced = 0, 0, 0
+    for f, fIdx in pairs(fmaps) do
+      local fi = fIdx[key]
+      if not fi then missing = missing + 1
+      elseif r.TrackFX_GetNumParams(f, fi) ~= n then replaced = replaced + 1
+      else linked = linked + 1 end
+    end
+    local occ = key:match("#(%d+)$")
+    local label = names[key] .. (occ ~= "1" and (" (" .. occ .. ")") or "")
+    local s = "    " .. label .. ": " .. linked .. " synced to the lead"
+    if missing > 0 then s = s .. ", " .. missing .. (ADD_MISSING_FX and " get a copy" or " skipped (no copy)") end
+    if replaced > 0 then s = s .. ", " .. replaced .. " replaced (different band/param count)" end
+    lines[#lines + 1] = s
+    work = work + replaced + (ADD_MISSING_FX and missing or 0)
+  end
+  return lines, work
+end
+
 local function start()
-  local skipped = 0
+  local list = loadSaved()
+  local inList = {}
+  for _, tr in ipairs(list) do inList[tr] = true end
+
+  local selNew, selLinked, skipped = {}, {}, 0
   for i = 0, r.CountSelectedTracks(proj) - 1 do
     local tr = r.GetSelectedTrack(proj, i)
-    local lo, hi = vcaBits(tr, "VOLUME_VCA_LEAD")
-    if lo ~= 0 or hi ~= 0 then
-      local L = { track = tr, snap = {}, followers = {}, copied = {} }
-      refreshFollowers(L)
-      leads[#leads + 1] = L
-      leadByTrack[tr] = L
-    else
-      skipped = skipped + 1
+    if not isVcaLead(tr) then skipped = skipped + 1
+    elseif inList[tr] then selLinked[#selLinked + 1] = tr
+    else selNew[#selNew + 1] = tr end
+  end
+
+  -- Only already-linked leads selected: offer to unlink them.
+  if #selLinked > 0 and #selNew == 0 then
+    local nm = {}
+    for _, tr in ipairs(selLinked) do nm[#nm + 1] = "    " .. trackName(tr) end
+    local a = r.MB("Already linked:\n" .. table.concat(nm, "\n")
+      .. "\n\nYes = unlink them (their followers keep the FX as they are now)"
+      .. "\nNo = keep them, just start the link", "VCA FX link", 3)
+    if a == 2 then return false end
+    if a == 6 then
+      local keep = {}
+      for _, tr in ipairs(selLinked) do inList[tr] = nil end
+      for _, tr in ipairs(list) do if inList[tr] then keep[#keep + 1] = tr end end
+      list = keep
+      saveList(list)
+      if #list == 0 then
+        r.MB("No VCA leads are linked in this project any more.", "VCA FX link", 0)
+        return false
+      end
     end
   end
-  if #leads == 0 then
-    r.MB("Select one or more VCA lead tracks first.", "VCA FX link", 0)
+
+  for _, tr in ipairs(selNew) do list[#list + 1] = tr end
+  if #list == 0 then
+    r.MB("Select one or more VCA lead tracks first.\n\nThey're remembered in this project, so next time just run it.", "VCA FX link", 0)
     return false
   end
-  if CONFIRM_AT_START then
-    local lines = {}
-    for _, L in ipairs(leads) do
-      lines[#lines + 1] = trackName(L.track) .. "  (" .. #L.followers .. " followers)"
-      local keys, _, names = fxKeys(L.track, true)
-      if #keys == 0 then
-        lines[#lines + 1] = "    no FX yet: FX you add here get copied to the followers"
-      end
-      for _, key in ipairs(keys) do
-        local have = 0
-        for _, f in ipairs(L.followers) do
-          local _, fIdx = fxKeys(f, false)
-          if fIdx[key] then have = have + 1 end
-        end
-        local label = names[key] .. (key:match("#(%d+)$") ~= "1" and (" (" .. key:match("#(%d+)$") .. ")") or "")
-        lines[#lines + 1] = "    " .. label .. ": " .. have .. " already have it (values get replaced), "
-          .. (ADD_MISSING_FX and (#L.followers - have) .. " get a copy" or (#L.followers - have) .. " skipped")
-      end
-    end
-    if skipped > 0 then lines[#lines + 1] = "\n" .. skipped .. " selected track(s) are not VCA leads and are ignored." end
+
+  for _, tr in ipairs(list) do
+    local L = { track = tr, snap = {}, followers = {}, copied = {} }
+    refreshFollowers(L)
+    leads[#leads + 1] = L
+    leadByTrack[tr] = L
+  end
+
+  local lines, work = {}, 0
+  for _, L in ipairs(leads) do
+    local l, w = plan(L)
+    for _, s in ipairs(l) do lines[#lines + 1] = s end
+    work = work + w
+  end
+  if ALWAYS_CONFIRM or work > 0 or #selNew > 0 then
+    if #selNew > 0 then lines[#lines + 1] = "\n" .. #selNew .. " new lead(s) will be added to this project's link list." end
+    if skipped > 0 then lines[#lines + 1] = skipped .. " selected track(s) are not VCA leads and are ignored." end
     lines[#lines + 1] = "\nFollowers' own FX with the same name get overwritten. Rename the lead FX first if that's a risk."
     lines[#lines + 1] = "Start the link?"
     if r.MB(table.concat(lines, "\n"), "VCA FX link", 1) ~= 1 then return false end
   end
+
+  if #selNew > 0 then saveList(list) end
+  tip("VCA FX link running: " .. #leads .. " lead(s)")
   return true
 end
 
@@ -303,6 +400,7 @@ if start() then
   r.SetToggleCommandState(sectionID, cmdID, 1)
   r.RefreshToolbar2(sectionID, cmdID)
   r.atexit(function()
+    r.TrackCtl_SetToolTip("", 0, 0, false)
     r.SetToggleCommandState(sectionID, cmdID, 0)
     r.RefreshToolbar2(sectionID, cmdID)
   end)
