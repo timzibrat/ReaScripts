@@ -1,7 +1,9 @@
 -- @description Reset control surfaces: restart ControlCore (Nektar Panorama CS12), then run "Reset all MIDI control surface devices"
 -- @author Zibrat Studio
--- @version 1.1
+-- @version 1.2
 -- @changelog
+--   v1.2 * Order is now: reset MIDI control surfaces, restart ControlCore, reset again. The first reset is for the
+--          FaderPort (it answers the reset at once); the second one brings the CS12 back. PRE_RESET = false skips the first.
 --   v1.1 * FIX: REAPER froze when the script started ControlCore. ExecProcess waits for the output pipe to close, and the
 --          new ControlCore inherited that pipe, so REAPER waited until ControlCore exited. Now started with "no wait".
 --        * The reset now runs AFTER REAPER has registered with the new ControlCore (it does that by itself, but the
@@ -11,9 +13,10 @@
 -- @about
 --   One key instead of: stop ControlCore, start ControlCore, then reset the control surface in REAPER.
 --   What it does, in order:
+--     0. Runs the action "Reset all MIDI control surface devices" once (the FaderPort reacts to it straight away).
 --     1. Kills ControlCore.exe and starts it again (the CS12 goes dark for a few seconds).
 --     2. Waits until ControlCore's log says the server is up, then until REAPER has registered with it.
---     3. Runs the action "Reset all MIDI control surface devices" (found by name, not by number).
+--     3. Runs "Reset all MIDI control surface devices" again (found by name, not by number).
 --     4. Shows a tooltip with the result.
 --   Set RESTART_CONTROLCORE = false to only run the reset (e.g. for the FaderPort, which is not behind ControlCore).
 --   Changes nothing in the project, so no undo point. The script never blocks REAPER while it waits.
@@ -23,6 +26,8 @@ local r = reaper
 -- ---- SETTINGS --------------------------------------------------------------
 local RESTART_CONTROLCORE = true   -- false = only the reset action
 local RESET_MIDI_SURFACES = true   -- "Reset all MIDI control surface devices"
+local PRE_RESET = true             -- also run that reset BEFORE restarting ControlCore (FaderPort)
+local PRE_RESET_PAUSE_S = 1.0      -- pause after the first reset, before ControlCore is killed
 local REFRESH_SURFACES    = false  -- "Control surface: refresh all surfaces" (not needed, per Tim 16 Dec)
 local CONTROLCORE_EXE = [[C:\Program Files\Nektar\ControlCore\ControlCore.exe]]
 local CONTROLCORE_LOG = (os.getenv("APPDATA") or "") .. [[\Nektar\ControlCore\ControlCore.log]]
@@ -98,7 +103,12 @@ if RESTART_CONTROLCORE and not r.file_exists(CONTROLCORE_EXE) then
 end
 
 log_offset_global = log_size()
-local stage = RESTART_CONTROLCORE and "kill" or "reset"
+local stage
+if RESTART_CONTROLCORE then
+  stage = (PRE_RESET and RESET_MIDI_SURFACES) and "prereset" or "kill"
+else
+  stage = "reset"
+end
 local t_stage = r.time_precise()
 local summary = ""
 local regs_before_reset = 0
@@ -111,7 +121,15 @@ end
 local function loop()
   local elapsed = r.time_precise() - t_stage
 
-  if stage == "kill" then
+  if stage == "prereset" then
+    tip("Resetting control surfaces ...")
+    run_named_action("reset all midi control surface devices")
+    go("prewait")
+
+  elseif stage == "prewait" then
+    if elapsed >= PRE_RESET_PAUSE_S then go("kill") end
+
+  elseif stage == "kill" then
     tip("Restarting ControlCore ...")
     r.ExecProcess('cmd.exe /C taskkill /F /IM ControlCore.exe', 5000)
     go("launch")
@@ -120,6 +138,8 @@ local function loop()
     if elapsed >= WAIT_AFTER_KILL_S then
       -- timeout -1 = do not wait for the process or read its output pipe. With a normal timeout REAPER
       -- waits for the pipe to close, and the ControlCore started here would hold it open: REAPER froze (v1.0).
+      -- Only log lines from the NEW ControlCore count: the first reset may already have logged a registration.
+      log_offset_global = log_size()
       r.ExecProcess('"' .. CONTROLCORE_EXE .. '"', -1)
       go("core")
     end
