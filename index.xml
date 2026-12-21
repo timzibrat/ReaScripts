@@ -275,6 +275,10 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <changelog><![CDATA[Fix: REAPER froze when the script started ControlCore (process started with "no wait"). The reset now runs after REAPER registered with the new ControlCore; the "refresh all surfaces" action is off by default]]></changelog>
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/ea3bc51521ce91a6e032056444f1d2281ee1ce76/ZS_reset%20control%20surfaces%20%28restart%20ControlCore%29.lua</source>
       </version>
+      <version name="1.2" author="Zibrat Studio" time="2026-12-21T10:00:00Z">
+        <changelog><![CDATA[New order: reset MIDI control surfaces first (the FaderPort reacts at once), then restart ControlCore, then reset again for the CS12. PRE_RESET = false skips the first reset]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/842e2d874b828f932f28b3760ed926e999e6efa1/ZS_reset%20control%20surfaces%20%28restart%20ControlCore%29.lua</source>
+      </version>
     </reapack>
   </category>
   <category name="Extensions (third-party)">
