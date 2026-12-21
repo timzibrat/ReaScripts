@@ -1,7 +1,9 @@
 -- @description Link FX of VCA leads to followers (live): the FX on the selected VCA lead tracks drive the same FX on their VCA followers, as exact copies
 -- @author Zibrat Studio
--- @version 1.2
+-- @version 1.3
 -- @changelog
+--   v1.3 * The list of linked leads at start is a dialog you close yourself (SHOW_LEADS_DIALOG); not shown twice
+--          when the confirm dialog already listed them.
 --   v1.2 + The start tooltip lists the linked leads by name, with their follower count (TIP_SECONDS).
 --   v1.1 + The linked VCA leads are remembered in the project: set up once, then just run it with nothing selected.
 --        + Selected VCA leads that aren't linked yet are added; selecting only already-linked leads offers to unlink them.
@@ -40,7 +42,8 @@ local SKIP_NESTED_LEADS  = true   -- a follower that is itself a VCA lead (no au
 local ONLY_FX_NAMED      = {}     -- e.g. {"VCA EQ", "VCA Comp"}; empty = every FX on the lead
 local IDLE_QUIT_MIN      = 0      -- stop after this many minutes without a change; 0 = never
 local ALWAYS_CONFIRM     = false  -- false = dialog only when FX get copied/replaced or leads are added
-local TIP_SECONDS        = 5      -- how long the start tooltip (list of linked leads) stays up
+local SHOW_LEADS_DIALOG  = true   -- at start, list the linked leads in a dialog you close yourself
+local TIP_SECONDS        = 5      -- if SHOW_LEADS_DIALOG = false: tooltip instead, for this long
 -- --------------------------------------------------------------------------
 
 local proj = r.EnumProjects(-1)
@@ -384,7 +387,9 @@ local function start()
     for _, s in ipairs(l) do lines[#lines + 1] = s end
     work = work + w
   end
+  local confirmed = false
   if ALWAYS_CONFIRM or work > 0 or #selNew > 0 then
+    confirmed = true
     if #selNew > 0 then lines[#lines + 1] = "\n" .. #selNew .. " new lead(s) will be added to this project's link list." end
     if skipped > 0 then lines[#lines + 1] = skipped .. " selected track(s) are not VCA leads and are ignored." end
     lines[#lines + 1] = "\nFollowers' own FX with the same name get overwritten. Rename the lead FX first if that's a risk."
@@ -393,9 +398,13 @@ local function start()
   end
 
   if #selNew > 0 then saveList(list) end
-  local nm = {}
-  for _, L in ipairs(leads) do nm[#nm + 1] = "  " .. trackName(L.track) .. "  (" .. #L.followers .. " followers)" end
-  tip("VCA FX link running, " .. #leads .. " lead(s):\n" .. table.concat(nm, "\n"), TIP_SECONDS)
+  -- Which leads are linked: a dialog you close yourself (skipped if the confirm dialog above already listed them).
+  if not confirmed then
+    local nm = {}
+    for _, L in ipairs(leads) do nm[#nm + 1] = "    " .. trackName(L.track) .. "  (" .. #L.followers .. " followers)" end
+    local msg = "VCA FX link running, " .. #leads .. " lead(s):\n" .. table.concat(nm, "\n")
+    if SHOW_LEADS_DIALOG then r.MB(msg, "VCA FX link", 0) else tip(msg, TIP_SECONDS) end
+  end
   return true
 end
 
