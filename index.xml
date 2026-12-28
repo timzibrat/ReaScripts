@@ -146,6 +146,18 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <source main="main midi_inlineeditor">https://raw.githubusercontent.com/timzibrat/ReaScripts/d7f704456d0df605e755fb3966fceeb101cefab3/ZS_smart%20quantize%20midi%20notes.lua</source>
       </version>
     </reapack>
+    <reapack name="ZS_cut MIDI notes in razor area.lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-28T09:24:13Z">
+        <changelog><![CDATA[First version: splits MIDI notes at the razor area's edges and deletes what's inside]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/a255e1caa62744140564ae42b9317d0803a08fab/ZS_cut%20MIDI%20notes%20in%20razor%20area.lua</source>
+      </version>
+    </reapack>
+    <reapack name="ZS_extend MIDI notes to razor area end.lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-28T09:24:13Z">
+        <changelog><![CDATA[First version: lengthens the MIDI notes in the razor area to its right edge]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/a255e1caa62744140564ae42b9317d0803a08fab/ZS_extend%20MIDI%20notes%20to%20razor%20area%20end.lua</source>
+      </version>
+    </reapack>
   </category>
   <category name="Editing">
     <reapack name="ZS_glue items independently with handles.lua" type="script">
