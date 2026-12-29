@@ -98,6 +98,10 @@ With no item selected, the item under the mouse is used]]></changelog>
         <changelog><![CDATA[Selected notes count whenever the item's inline editor is open, also from a Main-section shortcut (they were ignored before)]]></changelog>
         <source main="main midi_inlineeditor">https://raw.githubusercontent.com/timzibrat/ReaScripts/d7f704456d0df605e755fb3966fceeb101cefab3/ZS_smart%20legato%20with%20overlap%20arrange.lua</source>
       </version>
+      <version name="1.6" author="Zibrat Studio" time="2026-12-29T09:34:33Z">
+        <changelog><![CDATA[Repeated notes get a hold pedal (CC64) so they retrigger, and end 80 ms early. Chords: rolled onsets count as one chord, held chord notes stay held]]></changelog>
+        <source main="main midi_inlineeditor">https://raw.githubusercontent.com/timzibrat/ReaScripts/8eb88abf7d2374cb5dd3abe79fc115b79ba420fd/ZS_smart%20legato%20with%20overlap%20arrange.lua</source>
+      </version>
     </reapack>
     <reapack name="ZS_smart legato with overlap.lua" type="script">
       <version name="1.2" author="Zibrat Studio" time="2026-10-05T06:20:02Z">
@@ -120,6 +124,10 @@ With no item selected, the item under the mouse is used]]></changelog>
         <changelog><![CDATA[With notes selected, only those are changed (fix: harmonies got shortened)
 Priority: selected notes > time selection > all notes]]></changelog>
         <source main="midi_editor">https://raw.githubusercontent.com/timzibrat/ReaScripts/eede99f8acd76e553469e0d8be7db2e1101b69c4/ZS_smart%20legato%20with%20overlap.lua</source>
+      </version>
+      <version name="1.7" author="Zibrat Studio" time="2026-12-29T09:34:33Z">
+        <changelog><![CDATA[Repeated notes get a hold pedal (CC64) so they retrigger, and end 80 ms early. Chords: rolled onsets count as one chord, held chord notes stay held]]></changelog>
+        <source main="midi_editor">https://raw.githubusercontent.com/timzibrat/ReaScripts/8eb88abf7d2374cb5dd3abe79fc115b79ba420fd/ZS_smart%20legato%20with%20overlap.lua</source>
       </version>
     </reapack>
     <reapack name="ZS_smart quantize midi notes.lua" type="script">
