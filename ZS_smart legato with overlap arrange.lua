@@ -2,8 +2,11 @@
    * Category:    Arrange + MIDI Inline Editor
    * Description: Legato with overlap - selected notes, razor areas, time selection or selected items
    * Based on:    Archie - Set note ends to start of next note (legato)
-   * Version:     1.5
-   * Changelog:   v1.5 + selected notes count whenever the item's inline editor is open,
+   * Version:     1.6
+   * Changelog:   v1.6 + repeated notes get a hold pedal (CC64) so they retrigger, and end 80 ms
+   *                     early; very short ones end halfway to the next note
+   *                   + chords: rolled onsets count as one chord, held chord notes stay held
+   *              v1.5 + selected notes count whenever the item's inline editor is open,
    *                     also from a Main-section shortcut (they were ignored before)
    *              v1.4 + selected notes only count when run from the inline editor
    *                     (leftover selections hijacked razor / time selection in arrange)
@@ -18,8 +21,74 @@
 
     --======================================================================================
     local OVERLAP_MS = 20; -- how far each note extends past the next note's start (milliseconds)
-    local REPEAT_GAP_MS = 30; -- repeated notes (same pitch) end this much before the next one (milliseconds)
+    local REPEAT_GAP_MS = 80; -- repeated notes (same pitch) end this much before the next one (milliseconds)
+    local CHORD_MS = 30; -- notes starting within this much of each other are one chord
+    local HELD_MS = 250; -- a chord note ringing this far past the next chord is held, not cut
+    local HOLD_PEDAL = true; -- add a hold pedal (CC64) over each repeated note
+    local PEDAL_BEFORE_END_MS = 160; -- pedal goes down this much before the first note ends
+    local PEDAL_AFTER_NEXT_MS = 10; -- pedal comes up this much after the repeated note starts
     --======================================================================================
+    local PEDAL_ON,PEDAL_OFF = 126,1; -- marks the script's own pedal events (hand-drawn ones stay)
+
+
+    -------------------------------------------------------
+    -- Writes the hold pedals. A re-run replaces only the script's own pedals (values 126 / 1)
+    -- that belong to the notes being worked on; hand-drawn pedal is left alone
+    local function WritePedals(take,targets,new);
+        local old,open,del = {},{},{};
+        local _,_,ccCnt = reaper.MIDI_CountEvts(take);
+        for i = 0,ccCnt-1 do;
+            local _,_,_,pos,msg,chan,cc,val = reaper.MIDI_GetCC(take,i);
+            if msg == 0xB0 and cc == 64 and (val == PEDAL_ON or val == PEDAL_OFF) then;
+                del[#del+1] = i;
+                if val == PEDAL_ON then;
+                    open[chan] = open[chan] or pos;
+                elseif open[chan] then;
+                    old[#old+1] = {chan=chan,s=open[chan],e=pos};
+                    open[chan] = nil;
+                end;
+            end;
+        end;
+
+        local all = {};
+        for _,p in ipairs(new) do all[#all+1] = p end;
+        for _,p in ipairs(old) do;
+            local owned = false;
+            for _,n in ipairs(targets) do;
+                if n.nextStart and n.chan == p.chan and p.s >= n.s and p.s < n.nextStart then owned = true end;
+            end;
+            if not owned then all[#all+1] = p end;
+        end;
+
+        -- overlapping pedals (chords) become one
+        table.sort(all,function(a,b) if a.chan ~= b.chan then return a.chan < b.chan end; return a.s < b.s end);
+        local merged = {};
+        for _,p in ipairs(all) do;
+            local last = merged[#merged];
+            if last and last.chan == p.chan and p.s <= last.e then;
+                last.e = math.max(last.e,p.e);
+            else;
+                merged[#merged+1] = {chan=p.chan,s=p.s,e=p.e};
+            end;
+        end;
+
+        if #del == 0 and #merged == 0 then return 0 end;
+        for i = #del,1,-1 do reaper.MIDI_DeleteCC(take,del[i]) end;
+        for _,p in ipairs(merged) do;
+            reaper.MIDI_InsertCC(take,false,false,p.s,0xB0,p.chan,64,PEDAL_ON);
+            reaper.MIDI_InsertCC(take,false,false,p.e,0xB0,p.chan,64,PEDAL_OFF);
+        end;
+        -- square shape, or a linear CC default would ramp the pedal up and down
+        local _,_,newCnt = reaper.MIDI_CountEvts(take);
+        for i = 0,newCnt-1 do;
+            local _,_,_,_,msg,_,cc,val = reaper.MIDI_GetCC(take,i);
+            if msg == 0xB0 and cc == 64 and (val == PEDAL_ON or val == PEDAL_OFF) then;
+                reaper.MIDI_SetCCShape(take,i,0,0,true);
+            end;
+        end;
+        return 1;
+    end;
+    -------------------------------------------------------
 
 
     -------------------------------------------------------
@@ -58,20 +127,40 @@
             end;
         end;
 
+        local function Time(p) return reaper.MIDI_GetProjTimeFromPPQPos(take,p) end;
         local starts = {};
         for _,n in ipairs(targets) do starts[#starts+1] = n.s end;
         table.sort(starts);
 
-        local changed = 0;
-        for _,n in ipairs(targets) do;
-            local nextStart;
-            for _,s in ipairs(starts) do;
-                if s > n.s then nextStart = s break end;
+        local chords = {}; -- first and last start of each chord (a single note is a chord of 1)
+        for _,p in ipairs(starts) do;
+            local c = chords[#chords];
+            if c and Time(p)-Time(c.first) <= CHORD_MS/1000 then;
+                c.last = p;
+                c.size = c.size+1;
+            else;
+                chords[#chords+1] = {first=p,last=p,size=1};
             end;
+        end;
 
-            if nextStart then; -- last note of the group stays as is
-                local t = reaper.MIDI_GetProjTimeFromPPQPos(take,nextStart);
-                local newEnd = reaper.MIDI_GetPPQPosFromProjTime(take,t+OVERLAP_MS/1000);
+        local changed = 0;
+        local pedals = {};
+        for _,n in ipairs(targets) do;
+            local own;
+            for i,c in ipairs(chords) do;
+                if n.s >= c.first and n.s <= c.last then own = i break end;
+            end;
+            local j = own+1;
+            -- held voice in a chord: aim for the chord near where it ends now, not the very next one
+            if chords[own].size > 1 then;
+                local from = Time(n.e)-HELD_MS/1000;
+                while chords[j] and Time(chords[j].first) < from do j = j+1 end;
+            end;
+            local nxt = chords[j];
+            n.nextStart = nxt and nxt.first;
+
+            if nxt then; -- last chord of the group stays as is
+                local newEnd = reaper.MIDI_GetPPQPosFromProjTime(take,Time(nxt.last)+OVERLAP_MS/1000);
                 newEnd = math.floor(newEnd+0.5);
                 -- overlap may not run past the item end
                 newEnd = math.min(newEnd,itemEndPPQ);
@@ -82,7 +171,18 @@
                 end;
                 if repStart then;
                     local rt = reaper.MIDI_GetProjTimeFromPPQPos(take,repStart);
-                    newEnd = math.floor(reaper.MIDI_GetPPQPosFromProjTime(take,rt-REPEAT_GAP_MS/1000)+0.5);
+                    local gap = math.min(REPEAT_GAP_MS/1000,(rt-reaper.MIDI_GetProjTimeFromPPQPos(take,n.s))/2);
+                    newEnd = math.floor(reaper.MIDI_GetPPQPosFromProjTime(take,rt-gap)+0.5);
+                    if HOLD_PEDAL and newEnd > n.s then;
+                        local noteT = reaper.MIDI_GetProjTimeFromPPQPos(take,n.s);
+                        local endT = rt-gap;
+                        -- not before the previous note's overlap is over, or the pedal would hold it
+                        local downT = math.max(endT-PEDAL_BEFORE_END_MS/1000,noteT+(OVERLAP_MS+5)/1000);
+                        downT = math.max(noteT,math.min(downT,endT-0.005));
+                        local down = math.floor(reaper.MIDI_GetPPQPosFromProjTime(take,downT)+0.5);
+                        local up = math.floor(reaper.MIDI_GetPPQPosFromProjTime(take,rt+PEDAL_AFTER_NEXT_MS/1000)+0.5);
+                        pedals[#pedals+1] = {chan=n.chan,s=down,e=math.min(up,math.floor(itemEndPPQ)-1)};
+                    end;
                 end;
                 if newEnd > n.s and newEnd ~= n.e then;
                     reaper.MIDI_SetNote(take,n.idx,nil,nil,nil,newEnd,nil,nil,nil,true);
@@ -91,6 +191,7 @@
             end;
         end;
 
+        if HOLD_PEDAL and #targets > 0 then changed = changed+WritePedals(take,targets,pedals) end;
         if changed > 0 then reaper.MIDI_Sort(take) end;
         return changed;
     end;
