@@ -1,20 +1,24 @@
--- @description CC faders on armed track (toggle): MIDI CCs on the FaderPort motor faders, one button
+-- @description CC faders on armed track: MIDI CCs on the FaderPort motor faders, one button
 -- @author Zibrat Studio
--- @version 1.0
+-- @version 1.1
 -- @changelog
+--   v1.1 * No longer a toggle: every press puts the CCs on the faders, also when the plugins are already there.
+--          Turning it off is a separate action, "ZS_CC faders off", installed together with this one.
+--        * FIX: "script is already running" dialog, and having to press twice after it.
+--        * ReaSonus is called a moment after the plugins are added, and a tooltip says so if it doesn't answer.
 --   v1.0 + first version
 -- @about
 --   Needs: "ZS_CC faders (motor feedback).jsfx", ReaSonus Native 0.13+ (FaderPort 8/16) and a fader mapping for that
 --   JSFX (made once in ReaSonus with Link).
---   Press once: adds the JSFX to the record-armed track (one copy at the end of the input FX, one at the end of the
---   track FX) and puts the CC sliders on the faders.
---   Press again: removes both copies and puts the faders back on track volumes.
+--   Adds the JSFX to the record-armed track if it isn't there yet (one copy at the end of the input FX, one at the end
+--   of the track FX) and puts the CC sliders on the faders. The FaderPort's Track button goes back to volumes, another
+--   press of this action goes back to the CCs.
 --   Pressed with another track armed, it moves over to that track.
 --   Several tracks armed: the selected one wins, otherwise the first armed one.
---   Every copy of the JSFX in the project is removed, also ones added by hand.
 --   ReaSonus closes all floating FX windows when it takes over a plugin.
 
 local r = reaper
+if r.set_action_options then r.set_action_options(1 | 2) end  -- pressed again while running: restart, no dialog
 
 -- ---- SETTINGS --------------------------------------------------------------
 local JSFX_NAME = "ZS_CC faders (motor feedback)"   -- file name without extension
@@ -23,31 +27,27 @@ local JSFX_FOLDERS = {                              -- inside REAPER's Effects f
   "ZS test/",
 }
 local SHOW_WINDOW = false    -- true = leave the JSFX window open
-local TIP_SECONDS = 1.5      -- how long the tooltip stays
+local ADD_PAUSE_S = 0.2      -- pause between adding the JSFX and calling ReaSonus
+local ANSWER_S    = 1.0      -- how long ReaSonus gets to answer
+local TIP_SECONDS = 4        -- how long an error tooltip stays
 -- ----------------------------------------------------------------------------
 
 local INPUT_FX = 0x1000000   -- offset REAPER uses for input FX indexes
 local JSFX_DESC = JSFX_NAME:gsub("_", " ")
 
-local _, _, section, cmd = r.get_action_context()
-
-local function set_button(on)
-  r.SetToggleCommandState(section, cmd, on and 1 or 0)
-  r.RefreshToolbar2(section, cmd)
+-- Runs fn after the given number of seconds, without blocking REAPER.
+local function later(seconds, fn)
+  local t0 = r.time_precise()
+  local function wait()
+    if r.time_precise() - t0 < seconds then r.defer(wait) else fn() end
+  end
+  wait()
 end
 
 local function tip(msg)
   local x, y = r.GetMousePosition()
-  r.TrackCtl_SetToolTip(msg, x + 15, y + 15, true)
-  local t0 = r.time_precise()
-  local function wait()
-    if r.time_precise() - t0 < TIP_SECONDS then
-      r.defer(wait)
-    else
-      r.TrackCtl_SetToolTip("", 0, 0, false)
-    end
-  end
-  wait()
+  r.TrackCtl_SetToolTip("CC faders: " .. msg, x + 15, y + 15, true)
+  later(TIP_SECONDS, function() r.TrackCtl_SetToolTip("", 0, 0, false) end)
 end
 
 local function track_name(track)
@@ -71,30 +71,24 @@ local function is_ours(track, fx)
   return name ~= nil and name:find(JSFX_DESC, 1, true) ~= nil
 end
 
--- Indexes of our JSFX on a track, last one first, so they can be deleted in this order.
+-- Indexes of our JSFX on a track: input FX and track FX, last one first so they can be deleted in this order.
 local function our_fx(track)
-  local list = {}
+  local input, playback = {}, {}
   for i = r.TrackFX_GetRecCount(track) - 1, 0, -1 do
-    if is_ours(track, INPUT_FX + i) then list[#list + 1] = INPUT_FX + i end
+    if is_ours(track, INPUT_FX + i) then input[#input + 1] = INPUT_FX + i end
   end
   for i = r.TrackFX_GetCount(track) - 1, 0, -1 do
-    if is_ours(track, i) then list[#list + 1] = i end
+    if is_ours(track, i) then playback[#playback + 1] = i end
   end
-  return list
+  return input, playback
 end
 
-local function tracks_with_ours()
-  local list = {}
-  for i = 0, r.CountTracks(0) - 1 do
-    local track = r.GetTrack(0, i)
-    if #our_fx(track) > 0 then list[#list + 1] = track end
-  end
-  return list
-end
-
-local function remove_all(tracks)
-  for _, track in ipairs(tracks) do
-    for _, fx in ipairs(our_fx(track)) do r.TrackFX_Delete(track, fx) end
+local function remove_all()
+  for t = 0, r.CountTracks(0) - 1 do
+    local track = r.GetTrack(0, t)
+    local input, playback = our_fx(track)
+    for _, fx in ipairs(input) do r.TrackFX_Delete(track, fx) end
+    for _, fx in ipairs(playback) do r.TrackFX_Delete(track, fx) end
   end
 end
 
@@ -123,88 +117,85 @@ end
 
 -- Returns the index of the input copy, or nil if something couldn't be added.
 local function add_both(track, jsfx)
-  if r.TrackFX_AddByName(track, jsfx, false, -1) < 0 then return nil end
+  local playback = r.TrackFX_AddByName(track, jsfx, false, -1)
+  if playback < 0 then return nil end
+  r.TrackFX_Show(track, playback, 2)  -- in case REAPER opens new FX by itself
   if r.TrackFX_AddByName(track, jsfx, true, -1) < 0 then return nil end
   local fx = INPUT_FX + r.TrackFX_GetRecCount(track) - 1
   if not (is_ours(track, fx) and set_role_faders(track, fx)) then return nil end
+  r.TrackFX_Show(track, fx, 2)
   return fx
 end
 
--- ReaSonus opens the JSFX window a moment after the call: close it as soon as it's there.
-local function close_window_later(track, fx)
+local function has_mapping(track, fx)
+  local _, name = r.TrackFX_GetFXName(track, fx, "")
+  local file = "/ReaSonus/Plugins/JSFX/" .. name:gsub("^JS: ", "") .. ".js.ini"
+  return r.file_exists(r.GetResourcePath() .. file), name
+end
+
+local function faders_to_plugin(track, fx)
+  if not r.ValidatePtr2(0, track, "MediaTrack*") then return end
+  local mapped, name = has_mapping(track, fx)
+  if not mapped then
+    tip("ReaSonus has no fader mapping for \"" .. name .. "\"")
+    return
+  end
+
+  r.ReaSonus_FP8_ControlPlugin(track, fx)
+
+  -- ReaSonus clears this value when it has taken the call, and opens the JSFX window.
   local t0 = r.time_precise()
   local function wait()
     if not r.ValidatePtr2(0, track, "MediaTrack*") then return end
-    if r.TrackFX_GetFloatingWindow(track, fx) then
-      r.TrackFX_Show(track, fx, 2)
-    elseif r.time_precise() - t0 < 1 then
+    local taken = r.GetExtState("ReaSonus", "FP_PLUGIN_CONTROL") == ""
+    if taken then
+      if not SHOW_WINDOW then r.TrackFX_Show(track, fx, 2) end
+    elseif r.time_precise() - t0 < ANSWER_S then
       r.defer(wait)
+    else
+      tip("ReaSonus didn't answer")
     end
   end
-  wait()
-end
-
-local function turn_off(tracks)
-  r.Undo_BeginBlock()
-  r.PreventUIRefresh(1)
-  remove_all(tracks)
-  r.PreventUIRefresh(-1)
-  r.Undo_EndBlock("CC faders off", -1)
-  set_button(false)
-  tip("CC faders off")
-end
-
-local function turn_on(track, old_tracks, jsfx)
-  r.Undo_BeginBlock()
-  r.PreventUIRefresh(1)
-  remove_all(old_tracks)
-  local fx = add_both(track, jsfx)
-  if not fx then remove_all({ track }) end
-  r.PreventUIRefresh(-1)
-  r.Undo_EndBlock("CC faders on: " .. track_name(track), -1)
-
-  set_button(fx ~= nil)
-  if not fx then
-    tip("CC faders: couldn't add the JSFX to " .. track_name(track))
-    return
-  end
-  r.ReaSonus_FP8_ControlPlugin(track, fx)
-  if not SHOW_WINDOW then close_window_later(track, fx) end
-  tip("CC faders on: " .. track_name(track))
+  r.defer(wait)
 end
 
 local function main()
   if not r.APIExists("ReaSonus_FP8_ControlPlugin") then
-    tip("CC faders: ReaSonus Native 0.13 or newer is needed")
+    tip("ReaSonus Native 0.13 or newer is needed")
     return
   end
 
-  local current = tracks_with_ours()
-  local target = armed_track()
-  local on_target = target ~= nil and #our_fx(target) > 0
-
-  if #current > 0 and (target == nil or on_target) then
-    -- Faders back to volumes first, so ReaSonus isn't reading an FX that is being deleted.
-    r.ReaSonus_FP8_SetFaderModeTrack()
-    local t0 = r.time_precise()
-    local function wait()
-      if r.time_precise() - t0 < 0.15 then r.defer(wait) else turn_off(current) end
-    end
-    wait()
+  local track = armed_track()
+  if not track then
+    tip("arm a track first")
     return
   end
 
-  if not target then
-    tip("CC faders: arm a track first")
+  local input, playback = our_fx(track)
+  if #input == 1 and #playback == 1 then
+    faders_to_plugin(track, input[1])
     return
   end
 
   local jsfx = find_jsfx()
   if not jsfx then
-    tip("CC faders: " .. JSFX_NAME .. ".jsfx isn't installed")
+    tip(JSFX_NAME .. ".jsfx isn't installed")
     return
   end
-  turn_on(target, current, jsfx)
+
+  r.Undo_BeginBlock()
+  r.PreventUIRefresh(1)
+  remove_all()
+  local fx = add_both(track, jsfx)
+  if not fx then remove_all() end
+  r.PreventUIRefresh(-1)
+  r.Undo_EndBlock("CC faders on: " .. track_name(track), -1)
+
+  if fx then
+    later(ADD_PAUSE_S, function() faders_to_plugin(track, fx) end)
+  else
+    tip("couldn't add the JSFX to " .. track_name(track))
+  end
 end
 
 main()
