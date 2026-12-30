@@ -1,0 +1,68 @@
+desc:ZS CC faders (motor feedback)
+// version: 1.0
+// changelog: v1.0 + first version
+// Motor faders follow recorded CCs, through ReaSonus plugin fader mode.
+// Put one copy at the END of the track FX chain (Role: Follow playback)
+// and one copy in the INPUT FX chain (Role: Faders). Map the faders to the input copy.
+options:gmem=ZS_CCfaders
+
+slider1:0<0,127,1>CC1 Dynamics
+slider2:127<0,127,1>CC11 Expression
+slider3:64<0,127,1>CC21 Vibrato
+slider4:0<0,127,1>CC2
+slider10:0<0,1,1{Follow playback (track FX),Faders (input FX)}>Role
+slider11:1<1,16,1>MIDI channel to send on
+
+in_pin:none
+out_pin:none
+
+@init
+ext_noinit = 1;
+// ---- settings ----
+N = 4;            // number of CC sliders above
+HOLD_S = 0.5;     // after a fader move, playback can't pull it back for this long
+cc = 100;
+cc[0] = 1; cc[1] = 11; cc[2] = 21; cc[3] = 2;  // CC number of each slider
+// ------------------
+last = 120; seen = 140; hold = 160;
+started = 0;
+now = 0;
+
+@block
+base = (get_host_placement() + 3) * 128; // one block of shared memory per track
+
+while (midirecv(ofs, m1, m2, m3)) (
+  slider10 == 0 && (m1 & 0xF0) == 0xB0 ? gmem[base + m2] = m3 + 1;
+  midisend(ofs, m1, m2, m3);
+);
+
+slider10 == 1 ? (
+  i = 0;
+  loop(N,
+    v = floor(slider(i + 1) + 0.5);
+    g = gmem[base + cc[i]];
+    started == 0 ? (
+      last[i] = v;
+      seen[i] = 0;
+      hold[i] = 0;
+    );
+    v != last[i] ? (
+      // moved by the fader or the mouse: send the CC, which also gets recorded
+      midisend(0, 0xB0 + slider11 - 1, cc[i], v);
+      last[i] = v;
+      hold[i] = now + srate * HOLD_S;
+      seen[i] = g;
+    ) : g != seen[i] ? (
+      // playback changed: move the slider, and with it the motor fader
+      seen[i] = g;
+      g > 0 && now >= hold[i] ? (
+        slider(i + 1) = g - 1;
+        last[i] = g - 1;
+        sliderchange(2 ^ i);
+      );
+    );
+    i += 1;
+  );
+  started = 1;
+);
+now += samplesblock;
