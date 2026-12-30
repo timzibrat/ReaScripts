@@ -331,6 +331,16 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <changelog><![CDATA[First version: one button adds the CC faders JSFX to the record-armed track and puts the CCs on the FaderPort; press again to remove it. Needs ZS_CC faders (motor feedback).jsfx and ReaSonus Native 0.13+]]></changelog>
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/19d9fcbba559abbd15607c1d2d29834cda1a4f62/ZS_CC%20faders%20on%20armed%20track%20%28toggle%29.lua</source>
       </version>
+      <version name="1.1" author="Zibrat Studio" time="2026-12-30T15:32:57Z">
+        <changelog><![CDATA[No longer a toggle: every press puts the CCs on the faders, also when the plugins are already there (off = ZS_CC faders off). Fix: 'already running' dialog. ReaSonus is called a moment after the plugins are added]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/d6b0d32530b9ef8680e87cd16af2eb2f6791803a/ZS_CC%20faders%20on%20armed%20track%20%28toggle%29.lua</source>
+      </version>
+    </reapack>
+    <reapack name="ZS_CC faders off.lua" type="script">
+      <version name="1.1" author="Zibrat Studio" time="2026-12-30T15:32:57Z">
+        <changelog><![CDATA[First version: FaderPort back to track volumes, removes the CC faders plugins from the project]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/d6b0d32530b9ef8680e87cd16af2eb2f6791803a/ZS_CC%20faders%20off.lua</source>
+      </version>
     </reapack>
   </category>
   <category name="Extensions (third-party)">
