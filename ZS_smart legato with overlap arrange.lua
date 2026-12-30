@@ -2,8 +2,10 @@
    * Category:    Arrange + MIDI Inline Editor
    * Description: Legato with overlap - selected notes, razor areas, time selection or selected items
    * Based on:    Archie - Set note ends to start of next note (legato)
-   * Version:     1.6
-   * Changelog:   v1.6 + repeated notes get a hold pedal (CC64) so they retrigger, and end 80 ms
+   * Version:     1.7
+   * Changelog:   v1.7 + hold pedal goes down 181 ms before the first note ends (was 160), ahead of
+   *                     the articulation script's negative delay
+   *              v1.6 +repeated notes get a hold pedal (CC64) so they retrigger, and end 80 ms
    *                     early; very short ones end halfway to the next note
    *                   + chords: rolled onsets count as one chord, held chord notes stay held
    *              v1.5 + selected notes count whenever the item's inline editor is open,
@@ -25,7 +27,7 @@
     local CHORD_MS = 30; -- notes starting within this much of each other are one chord
     local HELD_MS = 250; -- a chord note ringing this far past the next chord is held, not cut
     local HOLD_PEDAL = true; -- add a hold pedal (CC64) over each repeated note
-    local PEDAL_BEFORE_END_MS = 160; -- pedal goes down this much before the first note ends
+    local PEDAL_BEFORE_END_MS = 181; -- pedal goes down this much before the first note ends
     local PEDAL_AFTER_NEXT_MS = 10; -- pedal comes up this much after the repeated note starts
     --======================================================================================
     local PEDAL_ON,PEDAL_OFF = 126,1; -- marks the script's own pedal events (hand-drawn ones stay)
