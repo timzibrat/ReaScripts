@@ -2,8 +2,9 @@
    * Category:    Arrange + MIDI Inline Editor
    * Description: Legato with overlap - selected notes, razor areas, time selection or selected items
    * Based on:    Archie - Set note ends to start of next note (legato)
-   * Version:     1.7
-   * Changelog:   v1.7 + hold pedal goes down 181 ms before the first note ends (was 160), ahead of
+   * Version:     1.8
+   * Changelog:   v1.8 + no hold pedal on tracks tagged iw / ib (Infinite: CC64 = legato bypass)
+   *              v1.7 +hold pedal goes down 181 ms before the first note ends (was 160), ahead of
    *                     the articulation script's negative delay
    *              v1.6 +repeated notes get a hold pedal (CC64) so they retrigger, and end 80 ms
    *                     early; very short ones end halfway to the next note
@@ -29,6 +30,7 @@
     local HOLD_PEDAL = true; -- add a hold pedal (CC64) over each repeated note
     local PEDAL_BEFORE_END_MS = 181; -- pedal goes down this much before the first note ends
     local PEDAL_AFTER_NEXT_MS = 10; -- pedal comes up this much after the repeated note starts
+    local NO_PEDAL_TAGS = {"iw","ib"}; -- no pedal if the track name has one of these as a word ("Fl1 iw")
     --======================================================================================
     local PEDAL_ON,PEDAL_OFF = 126,1; -- marks the script's own pedal events (hand-drawn ones stay)
 
@@ -110,6 +112,12 @@
         local itemEnd = itemPos + reaper.GetMediaItemInfo_Value(item,'D_LENGTH');
         local itemEndPPQ = reaper.MIDI_GetPPQPosFromProjTime(take,itemEnd);
 
+        local _,trackName = reaper.GetSetMediaTrackInfo_String(reaper.GetMediaItem_Track(item),'P_NAME','',false);
+        local usePedal = HOLD_PEDAL;
+        for _,tag in ipairs(NO_PEDAL_TAGS) do;
+            if (" "..trackName:lower().." "):find("[^%w]"..tag.."[^%w]") then usePedal = false end;
+        end;
+
         local rangeStart = math.max(itemPos,rStart or itemPos);
         local rangeEnd   = math.min(itemEnd,rEnd or itemEnd);
         if rangeEnd <= rangeStart then return 0 end;
@@ -175,7 +183,7 @@
                     local rt = reaper.MIDI_GetProjTimeFromPPQPos(take,repStart);
                     local gap = math.min(REPEAT_GAP_MS/1000,(rt-reaper.MIDI_GetProjTimeFromPPQPos(take,n.s))/2);
                     newEnd = math.floor(reaper.MIDI_GetPPQPosFromProjTime(take,rt-gap)+0.5);
-                    if HOLD_PEDAL and newEnd > n.s then;
+                    if usePedal and newEnd > n.s then;
                         local noteT = reaper.MIDI_GetProjTimeFromPPQPos(take,n.s);
                         local endT = rt-gap;
                         -- not before the previous note's overlap is over, or the pedal would hold it
