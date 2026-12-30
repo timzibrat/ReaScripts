@@ -320,6 +320,18 @@ With no item selected, the item under the mouse is used · muted items are skipp
         <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/842e2d874b828f932f28b3760ed926e999e6efa1/ZS_reset%20control%20surfaces%20%28restart%20ControlCore%29.lua</source>
       </version>
     </reapack>
+    <reapack name="ZS_CC faders (motor feedback).jsfx" type="effect">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-30T15:21:18Z">
+        <changelog><![CDATA[First version: CC1, 11, 21 and 2 as sliders that follow playback, for motor faders through a ReaSonus plugin mapping. Used by ZS_CC faders on armed track (toggle)]]></changelog>
+        <source>https://raw.githubusercontent.com/timzibrat/ReaScripts/19d9fcbba559abbd15607c1d2d29834cda1a4f62/ZS_CC%20faders%20%28motor%20feedback%29.jsfx</source>
+      </version>
+    </reapack>
+    <reapack name="ZS_CC faders on armed track (toggle).lua" type="script">
+      <version name="1.0" author="Zibrat Studio" time="2026-12-30T15:21:18Z">
+        <changelog><![CDATA[First version: one button adds the CC faders JSFX to the record-armed track and puts the CCs on the FaderPort; press again to remove it. Needs ZS_CC faders (motor feedback).jsfx and ReaSonus Native 0.13+]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/timzibrat/ReaScripts/19d9fcbba559abbd15607c1d2d29834cda1a4f62/ZS_CC%20faders%20on%20armed%20track%20%28toggle%29.lua</source>
+      </version>
+    </reapack>
   </category>
   <category name="Extensions (third-party)">
     <reapack name="reaper_smoothwheelscroll-x64.dll" type="extension">
