@@ -106,6 +106,10 @@ With no item selected, the item under the mouse is used]]></changelog>
         <changelog><![CDATA[Hold pedal goes down 181 ms before the first note ends (was 160), ahead of the articulation script's negative delay]]></changelog>
         <source main="main midi_inlineeditor">https://raw.githubusercontent.com/timzibrat/ReaScripts/6b2c7221b2a3354fbed7d8bbb32edf1b7d56c251/ZS_smart%20legato%20with%20overlap%20arrange.lua</source>
       </version>
+      <version name="1.8" author="Zibrat Studio" time="2026-12-30T07:01:41Z">
+        <changelog><![CDATA[No hold pedal on tracks tagged iw / ib (Infinite Woodwinds / Brass use CC64 as legato bypass)]]></changelog>
+        <source main="main midi_inlineeditor">https://raw.githubusercontent.com/timzibrat/ReaScripts/435c104e9711ac6ef3373deb1c906b374fa51b66/ZS_smart%20legato%20with%20overlap%20arrange.lua</source>
+      </version>
     </reapack>
     <reapack name="ZS_smart legato with overlap.lua" type="script">
       <version name="1.2" author="Zibrat Studio" time="2026-10-05T06:20:02Z">
@@ -136,6 +140,10 @@ Priority: selected notes > time selection > all notes]]></changelog>
       <version name="1.8" author="Zibrat Studio" time="2026-12-30T06:43:26Z">
         <changelog><![CDATA[Hold pedal goes down 181 ms before the first note ends (was 160), ahead of the articulation script's negative delay]]></changelog>
         <source main="midi_editor">https://raw.githubusercontent.com/timzibrat/ReaScripts/6b2c7221b2a3354fbed7d8bbb32edf1b7d56c251/ZS_smart%20legato%20with%20overlap.lua</source>
+      </version>
+      <version name="1.9" author="Zibrat Studio" time="2026-12-30T07:01:41Z">
+        <changelog><![CDATA[No hold pedal on tracks tagged iw / ib (Infinite Woodwinds / Brass use CC64 as legato bypass)]]></changelog>
+        <source main="midi_editor">https://raw.githubusercontent.com/timzibrat/ReaScripts/435c104e9711ac6ef3373deb1c906b374fa51b66/ZS_smart%20legato%20with%20overlap.lua</source>
       </version>
     </reapack>
     <reapack name="ZS_smart quantize midi notes.lua" type="script">
